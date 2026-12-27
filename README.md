@@ -1,242 +1,173 @@
-# Zydra Training
+<div align="center">
 
-Zydra adalah *proof of concept* untuk melatih model bahasa kausal kecil dari bobot awal. Proyek ini membangun arsitektur, tokenizer BPE, dataset gabungan, dan checkpoint melalui `train.py`; ini **bukan proses fine-tuning** terhadap model bahasa yang sudah dilatih.
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0F172A,50:2563EB,100:06B6D4&height=220&section=header&text=ZYDRA%20TRAINING&fontSize=50&fontColor=ffffff&fontAlignY=38&desc=From%20Scratch%20Indonesian%20Language%20Model&descAlignY=58&descSize=16" width="100%" alt="Zydra Training Banner" />
 
-Implementasi saat ini mendukung:
+<br>
 
-- Inisialisasi model Zydra dari bobot acak
-- Pelatihan *causal language modeling* pada pasangan instruksi/pertanyaan dan jawaban
-- Dataset dari Hugging Face atau file lokal
-- Melanjutkan training dari checkpoint native Zydra
-- Chat interaktif melalui terminal
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)
+![Mode](https://img.shields.io/badge/Training-From%20Scratch-06B6D4?style=for-the-badge)
+![Dataset](https://img.shields.io/badge/Dataset-fareld3v--hub%2Fzydra-2563EB?style=for-the-badge)
+![Lisensi](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)
 
-Zydra bukan model serbaguna dan tidak menjamin jawaban yang benar atau koheren.
+</div>
 
-## Cara Kerja
+---
 
-`train.py` melakukan beberapa tahap:
+## Tentang Model
 
-1. Mengambil daftar data `.txt` atau `.jsonl`.
-2. Membaca pasangan pertanyaan dan jawaban.
-3. Menghapus duplikat.
-4. Membagi data menjadi train dan validation.
-5. Melatih tokenizer BPE khusus checkpoint.
-6. Menginisialisasi atau memuat model Zydra.
-7. Melatih model dan menyimpan checkpoint serta metriks.
+**Zydra** adalah model bahasa kausal kecil yang dibangun dan dilatih **sepenuhnya dari bobot awal (from scratch)**. Proyek ini **bukan fine-tuning**: tidak memuat Llama, GPT, Qwen, atau model pralatih lainnya. Arsitektur, tokenizer, pipeline data, trainer, dan inference semuanya ada di paket `zydra/`.
 
-Secara default, dataset diambil dari Hugging Face:
+| Komponen | Detail |
+| --- | --- |
+| Arsitektur | Decoder-only Transformer: RMSNorm, RoPE, Grouped-Query Attention, SwiGLU, KV cache |
+| Tokenizer | ByteLevel BPE yang dilatih sendiri dari korpus (`[UNK] [BOS] [EOS] [PAD] [USER] [ASSISTANT]`) |
+| Format latih | `[BOS] [USER] <prompt> [ASSISTANT] <jawaban> [EOS]` — loss hanya pada jawaban assistant |
+| Optimisasi | AdamW, warmup + cosine decay, gradient accumulation, clipping, AMP bf16/fp16 di CUDA |
+| Dataset | [`fareld3v-hub/zydra`](https://huggingface.co/datasets/fareld3v-hub/zydra) — 4 file JSONL (~3 GB), termasuk `memory/zydra-memory.jsonl`, ~2,36 juta percakapan / ~9,90 juta pasangan (id & en) |
+| Checkpoint | `config.json`, `model.pt`, tokenizer, optimizer/scheduler, `train_state.pt`, `train_log.jsonl` |
+
+Preset arsitektur di `configs/`:
+
+| Preset | Context | Layers | Hidden | Heads / KV | Kegunaan |
+| --- | --- | --- | --- | --- | --- |
+| `tiny` | 192 | 2 | 128 | 4 / 2 | Smoke test cepat di CPU |
+| `small` | 512 | 8 | 512 | 8 / 2 | Training utama (~22 juta parameter) |
+| `base` | 1024 | 16 | 768 | 12 / 4 | Eksperimen skala lebih besar |
+
+> Model dari nol membutuhkan banyak data dan komputasi. Hasil pada latihan singkat belum tentu menghasilkan jawaban koheren.
+
+---
+
+## Struktur Proyek
 
 ```text
-fareld3v-hub/zydra-datasheet
+zydra/              model, config, trainer, evaluate, inference, cli, utils
+zydra/data/         sources (HF/lokal), parsers (messages/flat/txt), tokenize, prepare
+configs/            tiny.json, small.json, base.json
+tests/              unit test + test end-to-end
+train.py, chat.py   wrapper kompatibilitas CLI lama
+run.sh              orkestrasi install / prepare / train / eval / chat
 ```
 
-dengan subfolder `datasheet`. Untuk menggunakan dataset lokal, jalankan dengan `--data-repo ""`.
+---
 
 ## Instalasi
 
-Disarankan menggunakan Python 3.10 atau lebih baru.
-
-Windows (PowerShell):
-
-```powershell
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install --upgrade pip
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-Linux/macOS:
-
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -r requirements.txt
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
 
-Training dapat memakai CPU atau GPU PyTorch yang terpasang. Untuk memasang build PyTorch CPU khusus Windows, instal sebelum dependensi proyek:
+---
 
-```powershell
-.venv\Scripts\python.exe -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+## Cara Menjalankan
+
+Chat terminal setelah checkpoint tersedia:
+
+```bash
+python chat.py --model output/zydra-tiny
+python chat.py --model output/zydra-v2-full --temperature 0.7 --top-p 0.95
 ```
 
-## Format Dataset
+Satu prompt tanpa mode interaktif:
 
-File `.jsonl` menerima salah satu kombinasi nama kolom berikut:
-
-```json
-{"instruction": "Pertanyaan", "output": "Jawaban"}
+```bash
+python chat.py --model output/zydra-tiny --prompt "Halo Zydra, siapa kamu?" --max-new-tokens 64
 ```
 
-atau:
+Perintah di dalam chat: `/reset`, `/temperature <angka>`, `/tokens <angka>`, `keluar` / `/exit`.
 
-```json
-{"prompt": "Pertanyaan", "response": "Jawaban"}
+Lewat skrip orkestrasi:
+
+```bash
+PRESET=tiny PHASE=chat MODEL=output/zydra-tiny ./run.sh
 ```
 
-Kolom lain yang didukung adalah `question`/`answer` serta `text` dengan format `"pertanyaan\njawaban"`.
+---
 
-File `.txt` mendukung percakapan berlabel:
+## Cara Melatih
 
-```text
-user: Pertanyaan
-assistant: Jawaban
+**Smoke test dari awal (paling cepat, CPU):**
 
-human: Pertanyaan lain
-bot: Jawaban lain
+```bash
+python -m zydra --preset tiny train
 ```
 
-Format blok dua baris dengan label `User:`/`Assistant:` atau heading percakapan juga dapat dibaca.
+Perintah itu otomatis mengunduh `fareld3v-hub/zydra`, menormalisasi 2.000 percakapan, melatih tokenizer BPE, membangun cache token, dan menjalankan 20 step training ke `output/zydra-tiny`.
 
-## Menyiapkan Data
+**Training penuh / sesuai konfigurasi:**
 
-Untuk mengambil dan menggabungkan dataset Hugging Face tanpa training:
-
-```powershell
-.venv\Scripts\python.exe train.py --prepare-data-only
+```bash
+python -m zydra download
+python -m zydra prepare --vocab-size 16384 --validation-fraction 0.02
+python -m zydra train --config configs/small.json --max-steps 50000
 ```
 
-Hasil gabungan disimpan default ke:
+**Lanjutkan checkpoint atau buat model baru:**
 
-```text
-data/chat_train_plain.jsonl
+```bash
+python -m zydra --model-dir output/zydra-v2-full --resume --max-steps 100000 train
+python -m zydra --model-dir output/zydra-experiment --preset small --fresh train
 ```
 
-Untuk memilih lokasi output:
+**Opsi yang sering dipakai:** `--data-repo "" --data <file.jsonl>` (data lokal), `--include "memory/*"`, `--languages id`, `--max-conversations`, `--max-steps`, `--epochs`, `--batch-size`, `--gradient-accumulation-steps`, `--learning-rate`, `--block-size`, `--resume`, `--fresh`.
 
-```powershell
-.venv\Scripts\python.exe train.py --prepare-data-only --prepared-output data/dataset.jsonl
+Wrapper lama tetap bekerja:
+
+```bash
+python train.py --preset tiny
+python train.py --data-repo "" --data datasheet/data.jsonl --epochs 5
+PRESET=tiny PHASE=all ./run.sh
 ```
 
-Untuk memakai satu atau beberapa file lokal:
+Hasil disimpan di `output/<nama>` (checkpoint terbaru) dan `output/<nama>-best` (validation loss terbaik), dengan metrik di `train_log.jsonl` dan `metrics.json`.
 
-```powershell
-.venv\Scripts\python.exe train.py --data-repo "" --data .\datasheet\data.jsonl
+---
+
+## Cara Menguji Model
+
+**1. Tes otomatis (parser, tokenizer, arsitektur, KV cache, alur end-to-end):**
+
+```bash
+python -m unittest discover -s tests -v
 ```
 
-Atau:
+**2. Evaluasi checkpoint pada validation split:**
 
-```powershell
-.venv\Scripts\python.exe train.py --data-repo "" --data-dir .\datasheet
+```bash
+python -m zydra eval --model output/zydra-tiny
 ```
 
-## Training dari Awal
+Menampilkan `loss`, `perplexity`, `token_accuracy`, dan contoh generasi. Untuk prompt uji sendiri:
 
-Training default memakai konfigurasi arsitektur Zydra berikut:
-
-- Vocab: 4096 token
-- Hidden size: 384
-- 6 lapisan transformer
-- 6 attention heads
-- 2 KV heads
-- Intermediate size: 1024
-- Panjang konteks: 384 token
-
-Jalankan:
-
-```powershell
-.venv\Scripts\python.exe train.py
+```bash
+python -m zydra eval --model output/zydra-tiny --probe-file prompts.txt
 ```
 
-Contoh smoke test dengan jumlah sampel terbatas:
+**3. Uji manual lewat chat:**
 
-```powershell
-.venv\Scripts\python.exe train.py --max-samples 4096 --epochs 1
+```bash
+python chat.py --model output/zydra-tiny --prompt "7 + 8 berapa?" --max-new-tokens 32
 ```
 
-Konfigurasi penting dapat diubah melalui argument CLI:
+**Alur lengkap sekali jalan:**
 
-```text
---data                 satu atau beberapa file .txt/.jsonl
---data-repo            repository Hugging Face dataset
---data-subdir          subfolder dataset di repository
---data-revision        revision/branch repository
---data-dir             folder dataset lokal
---model-dir            folder checkpoint, default output/zydra-v2-full
---fresh                wajib memakai folder model kosong
---resume               memuat checkpoint native Zydra
---epochs               jumlah target epoch
---batch-size           batch per proses
---gradient-accumulation-steps
-                       mengakumulasi beberapa batch sebelum update
---learning-rate        learning rate AdamW
---weight-decay         weight decay AdamW
---validation-fraction  proporsi data validation, default 5%
---max-samples          membatasi jumlah pasangan yang dipakai
---block-size           panjang konteks
---vocab-size           ukuran vocab tokenizer baru
---hidden-size          ukuran hidden model baru
---layers               jumlah lapisan model baru
---heads                jumlah attention heads
---kv-heads             jumlah KV heads
---intermediate-size    ukuran lapisan SwiGLU
---no-sample            tidak mencetak contoh generasi tiap epoch
+```bash
+python -m unittest discover -s tests -v
+python -m zydra --preset tiny train
+python -m zydra --preset tiny --model-dir output/zydra-tiny eval
+python chat.py --model output/zydra-tiny
 ```
 
-Selama training, hasil disimpan ke:
+---
 
-- `output/zydra-v2-full/`: checkpoint terbaru
-- `output/zydra-v2-full-best/`: checkpoint terbaik berdasarkan validation loss
-- `metrics.json`: epoch dan best validation loss pada checkpoint terbaik
-- `train_state.pt`, `optimizer.pt`, dan `scheduler.pt`: state untuk resume
+<div align="center">
 
-## Melanjutkan Training
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:06B6D4,50:2563EB,100:0F172A&height=120&section=footer" width="100%" alt="Zydra Footer" />
 
-Gunakan checkpoint dan tokenizer dari folder yang sama:
+**Zydra Training** · MIT License · Dataset oleh Farel Alfareza
 
-```powershell
-.venv\Scripts\python.exe train.py --resume --epochs 16
-```
-
-`--epochs` di README ini berarti jumlah target epoch keseluruhan. Resume hanya berfungsi jika `config.json` dan `model.pt` ada pada folder checkpoint. Jika state optimizer tidak ada atau gagal dimuat, proses tetap dapat melanjutkan bobot dengan optimizer yang dimulai ulang.
-
-Untuk membuat model baru pada folder kosong:
-
-```powershell
-.venv\Scripts\python.exe train.py --fresh --model-dir output\zydra-experiment
-```
-
-`--fresh` tidak dapat digabung dengan `--resume`.
-
-## Arsitektur
-
-Model native Zydra menggunakan Transformer decoder dengan:
-
-- RMSNorm
-- Rotary Positional Embedding (RoPE)
-- Grouped-Query Attention (GQA)
-- SwiGLU
-- Causal self-attention
-
-Training memakai cross entropy untuk memprediksi token jawaban berikutnya. Label token pertanyaan tidak digunakan sebagai target loss.
-
-## Chat Terminal
-
-Jalankan chat setelah checkpoint tersedia:
-
-```powershell
-.venv\Scripts\python.exe chat.py
-```
-
-Atau pilih checkpoint lain:
-
-```powershell
-.venv\Scripts\python.exe chat.py --model output\zydra-v2-full
-```
-
-Opsi generasi:
-
-```powershell
-.venv\Scripts\python.exe chat.py --max-new-tokens 192 --temperature 0.7 --top-p 0.95
-```
-
-Perintah chat:
-
-- `keluar`, `/exit`, atau `/quit` untuk berhenti
-- `/reset` untuk menghapus riwayat terminal
-
-Chat menyalurkan percakapan sebagai teks dan tidak memiliki pencarian web atau retrieval datasheet. Jika `temperature` bernilai `0`, generasi bersifat greedy; nilai di atas `0` mengaktifkan sampling.
-
-## Evaluasi
-
-Training mencetak train loss, validation loss, dan `gap = validation loss - train loss` setiap epoch. Gunakan dataset yang tidak tercampur dengan train untuk evaluasi kemampuan yang lebih bermakna.
-
-Loss yang rendah tidak otomatis membuktikan kualitas jawaban. Periksa contoh generasi dan evaluasi secara terpisah menggunakan prompt yang belum pernah dilatih.
+</div>

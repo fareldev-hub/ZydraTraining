@@ -1,0 +1,20 @@
+{
+  "preset": "tiny",
+  "data_repo": "fareld3v-hub/zydra",
+  "data_subdir": "",
+  "vocab_size": 2048,
+  "block_size": 192,
+  "layers": 2,
+  "hidden_size": 128,
+  "intermediate_size": 384,
+  "heads": 4,
+  "kv_heads": 2,
+  "batch_size": 4,
+  "gradient_accumulation_steps": 2,
+  "epochs": 1,
+  "max_steps": 20,
+  "max_conversations": 2000,
+  "tokenizer_samples": 2000,
+  "no_sample": true,
+  "model_dir": "output/zydra-tiny"
+}

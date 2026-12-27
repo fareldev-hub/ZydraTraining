@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zydra-training"
+version = "1.0.0"
+description = "Pelatihan model bahasa kausal Zydra dari bobot awal (from scratch)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = [
+    "torch>=2.1",
+    "transformers>=4.36",
+    "tokenizers>=0.15",
+    "huggingface_hub>=0.22",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+zydra = "zydra.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["zydra*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

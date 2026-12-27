@@ -1,0 +1,18 @@
+{
+  "data_repo": "fareld3v-hub/zydra",
+  "data_subdir": "",
+  "validation_fraction": 0.01,
+  "vocab_size": 16384,
+  "block_size": 1024,
+  "layers": 16,
+  "hidden_size": 768,
+  "intermediate_size": 2048,
+  "heads": 12,
+  "kv_heads": 4,
+  "batch_size": 8,
+  "gradient_accumulation_steps": 8,
+  "epochs": 2,
+  "learning_rate": 0.0002,
+  "warmup_steps": 500,
+  "model_dir": "output/zydra-base"
+}

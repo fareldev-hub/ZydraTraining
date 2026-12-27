@@ -1,6 +1,5 @@
-torch
-transformers
-tokenizers
-sympy
-ddgs
-huggingface_hub
+torch>=2.1
+transformers>=4.36
+tokenizers>=0.15
+huggingface_hub>=0.22
+numpy>=1.24
