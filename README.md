@@ -8,7 +8,7 @@
 ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)
 ![Mode](https://img.shields.io/badge/Training-From%20Scratch-06B6D4?style=for-the-badge)
 ![Dataset](https://img.shields.io/badge/Dataset-fareld3v--hub%2Fzydra-2563EB?style=for-the-badge)
-![Lisensi](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)
+![Lisensi](https://img.shields.io/badge/License-Apache%202.0-D22128?style=for-the-badge&logo=apache&logoColor=white)
 
 </div>
 
@@ -168,6 +168,6 @@ python chat.py --model output/zydra-tiny
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:06B6D4,50:2563EB,100:0F172A&height=120&section=footer" width="100%" alt="Zydra Footer" />
 
-**Zydra Training** · MIT License · Dataset oleh Farel Alfareza
+**Zydra Training** · Apache License 2.0 · Dataset oleh Farel Alfareza
 
 </div>

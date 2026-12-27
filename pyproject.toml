@@ -8,7 +8,7 @@ version = "1.0.0"
 description = "Pelatihan model bahasa kausal Zydra dari bobot awal (from scratch)"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = {text = "Apache-2.0"}
 dependencies = [
     "torch>=2.1",
     "transformers>=4.36",
